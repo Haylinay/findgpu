@@ -1,0 +1,22 @@
+{
+  "name": "@local/dsh-local-cuda",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Automatic multi-vendor GPU passthrough for every DSH Bubblewrap workspace and file-policy mode",
+  "type": "module",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/Haylinay/findgpu.git" },
+  "homepage": "https://github.com/Haylinay/findgpu#readme",
+  "bugs": { "url": "https://github.com/Haylinay/findgpu/issues" },
+  "engines": { "node": ">=24.9.0", "dsh": "0.2.2-rc.5" },
+  "exports": {
+    ".": "./index.js",
+    "./runner": "./runner.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.js", "runner.js", "lib", "gpu-policy.json", "cordis.patch.yml", "locale", "icon.svg", "README.md", "scripts/check-cuda.py", "test/*.test.js", "LICENSE", "CHANGELOG.md"],
+  "scripts": { "test": "node --test test/*.test.js", "check": "node --check runner.js && node --check index.js && node --check lib/policy.js" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

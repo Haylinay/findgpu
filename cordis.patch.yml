@@ -1,0 +1,12 @@
+# Configuration-only bundle. This replaces the sandbox row's ENTIRE config.
+# Preserve any non-default probeTimeoutMs here before installing.
+- id: sandbox
+  name: '@deepseek-ai/dsh-sandbox-local'
+  config:
+    runnerCommand:
+      - !!js process.execPath
+      - !!js process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-local-cuda/runner')
+    runnerFailureSignatures:
+      - 'dsh-local-cuda: '
+      - 'bwrap: '
+    probeTimeoutMs: 5000

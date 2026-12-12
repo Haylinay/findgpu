@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "findgpu · Bash GPU 支持",
-    "description": "在 DSH 工作区可写的 Bash 中直接运行 python train.py。沿用已激活环境，自动识别项目 .venv 或 venv，否则使用原有 PATH。需要 NVIDIA 驱动和支持 CUDA 的框架。仅支持 Linux Bubblewrap。"
+    "description": "让普通 DSH 工作区 Bash 自动使用项目的 CUDA PyTorch。支持已激活环境、.venv、venv 及 DeepInfer 等项目的 target/*-env。仅适用于 Linux Bubblewrap 和 NVIDIA CUDA。"
   }
 }

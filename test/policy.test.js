@@ -402,6 +402,8 @@ test('runner rejects malformed profiles and writable trusted files before scanni
     fs.rmSync(resolved, { recursive: true, force: true });
   });
   fs.mkdirSync(path.join(fixture, 'lib'));
+  fs.mkdirSync(path.join(fixture, 'bin'));
+  fs.copyFileSync(new URL('../bin/python', import.meta.url), path.join(fixture, 'bin/python'));
   fs.mkdirSync(path.join(fixture, 'workspace'));
   fs.copyFileSync(new URL('../runner.js', import.meta.url), path.join(fixture, 'runner.js'));
   for (const name of ['profile.js', 'devices.js', 'shell.js', 'python-env.js']) {

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Last on PATH for a detected project SDK on python3-only installations.
+exec python3 "$@"

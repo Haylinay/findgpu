@@ -12,7 +12,7 @@ try {
   if (process.platform !== 'linux') throw new Error('only native Linux with Bubblewrap is supported');
   const binary = '/usr/bin/bwrap';
   const trusted = [
-    ...['runner.js', 'lib/profile.js', 'lib/shell.js', 'lib/devices.js', 'lib/python-env.js', 'package.json']
+    ...['runner.js', 'bin/python', 'lib/profile.js', 'lib/shell.js', 'lib/devices.js', 'lib/python-env.js', 'package.json']
       .map(file => fileURLToPath(new URL(file, import.meta.url))),
     process.execPath, binary,
   ];

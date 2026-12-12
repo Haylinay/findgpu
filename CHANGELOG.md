@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Recognize workspace-local CUDA PyTorch trees in target/<name>-env, with matching optional venv, overlay and app-python directories. Keep active environments, standard project virtual environments and explicit package paths intact.
+- Select the unique compatible CUDA tree without running project code on the host. Skip CPU reference builds, known CPython mismatches, linked directories and ambiguous combinations.
+- Expose package paths only to eligible sandboxed Bash commands. A last-on-PATH python entry forwards to python3 for these projects on systems missing python.
+
 ## 0.5.0
 
 - Preserve an active Python environment inherited by DSH. Otherwise discover the nearest valid .venv or venv within the workspace for each eligible Bash invocation.

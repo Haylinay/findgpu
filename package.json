@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-local-cuda",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "NVIDIA CUDA support inside ordinary workspace-write DSH Bash sessions on Linux",
   "type": "module",
@@ -28,6 +28,7 @@
   "files": [
     "index.js",
     "runner.js",
+    "bin/python",
     "lib/profile.js",
     "lib/python-env.js",
     "lib/devices.js",
@@ -41,7 +42,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check index.js && node --check runner.js && node --check lib/profile.js && node --check lib/devices.js && node --check lib/shell.js && node --check lib/python-env.js"
+    "check": "node --check index.js && node --check runner.js && node --check lib/profile.js && node --check lib/devices.js && node --check lib/shell.js && node --check lib/python-env.js && sh -n bin/python"
   },
   "dsh": {
     "bundle": {

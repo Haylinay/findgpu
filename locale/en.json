@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "findgpu · CUDA for Bash",
-    "description": "Run Python with CUDA in ordinary workspace-write DSH Bash. Use an active environment, the nearest project .venv or venv, or the original PATH. Requires NVIDIA drivers and a CUDA-enabled framework on Linux with Bubblewrap."
+    "description": "Use project CUDA PyTorch directly in workspace-write DSH Bash. Supports active environments, .venv, venv and project-local target/*-env layouts such as DeepInfer. Linux Bubblewrap and NVIDIA CUDA only."
   }
 }

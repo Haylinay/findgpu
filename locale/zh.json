@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "全部 GPU 透传",
-    "description": "为所有工作区的原生 Linux Bubblewrap 沙箱自动透传检测到的全部 GPU 设备，包括 read-only 模式；不按显卡厂商或数量过滤。支持通用 DRM（AMD、Intel 等）、NVIDIA 及常见计算/移动 GPU 节点，不绑定整个 /dev。未知驱动接口不保证自动识别。仅验证 DSH 0.2.2-rc.5 接口；必须安装到所有 agent 不可写的可信目录。替换整个 profile 的 sandbox config，安装前备份完整配置并保留非默认 probeTimeoutMs，不能与其他 runner 叠加。无 GPU 时照常运行；异常节点或未知 profile 参数拒绝执行。只读限制文件写入，不禁用已有执行工具；本包不新增执行工具或绕过审批，无执行能力时不会凭空运行脚本。设备透传扩大驱动攻击面且不限制显存和 GPU 时间。停用此 bundle 并确认原 sandbox runner 配置恢复后回滚。"
+    "title": "findgpu · Bash GPU 支持",
+    "description": "在 DSH 工作区可写的 Bash 中直接运行 python train.py。沿用已激活环境，自动识别项目 .venv 或 venv，否则使用原有 PATH。需要 NVIDIA 驱动和支持 CUDA 的框架。仅支持 Linux Bubblewrap。"
   }
 }

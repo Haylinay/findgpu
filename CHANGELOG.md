@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.5.0
+
+- Preserve an active Python environment inherited by DSH. Otherwise discover the nearest valid .venv or venv within the workspace for each eligible Bash invocation.
+- Fall back to the original PATH. Remove the Node-relative private Python lookup. No package installation, activation scripts or additional compute tools are involved.
+- Cover environment priority, workspace boundaries, incomplete environments and unchanged Bash commands in regression tests.
+
+## 0.4.0
+
+- Use ordinary DSH Bash for Python training and inference. Remove the gpu_python tool and the separate job process.
+- Supply validated NVIDIA compute devices only to the workspace-write Bash profile through DSH's Bubblewrap runner interface. Preserve the original file policy and literal command.
+- Support an optional installation-local Python environment without overriding an activated virtual environment. Keep workspace data, checkpoints and subprocesses in place.
+- Use DSH's own timeout, cancellation and background job controls. Resource access now applies to all processes in an eligible Bash command.
+
+## 0.3.0
+
+- Add a DSH gpu_python tool for native, per-job NVIDIA CUDA execution. No daemon, manual GPU policy file or Docker is required.
+- Resolve session policy on every call. Constrain Python to a non-root, offline Bubblewrap job with selected read-only inputs, isolated temporary storage, and explicitly returned output files.
+- Discover verified NVIDIA CUDA devices on demand. Support system Python, matching project packages and optional DSH-local Python libraries.
+- Add bounded logs, timeout and cancellation handling, regression tests and an opt-in PyTorch training test.
+- The shipped bundle now registers a tool. The old custom runner and its configuration are kept only in the source tree. Ordinary Bash and the default DSH sandbox stay unchanged. This execution tool currently supports NVIDIA CUDA only.
+
+## 0.3.0-dev.1 (unreleased)
+
+- Change GPU access to deny-by-default. The administrator's explicit workspace and device allowlists both must be nonempty; all writable roots must match exactly. The default mode is workspace-write only; read-only never grants GPU access because the rc.5 profile has no workspace identity.
+- Validate policy names, modes, canonical path syntax and uniqueness before filesystem access. Approved device names must be a subset of the existing GPU interface families; only canonical discovered character devices in that list can be selected. There are no wildcards, arbitrary devices or implicit workspace descendants.
+- Do not scan host devices for denied sessions; leave their original confinement arguments unchanged. Keep the existing trusted-runner, profile and device validation, with no unconfined fallback.
+- Add policy regression tests for missing configuration, exact scopes, additional writable roots, unavailable devices and read-only denial. The mock unit suite has 184 cases.
+- Add a standalone, opt-in CUDA arithmetic smoke check requiring no external Python packages, and an opt-in real Bubblewrap file-isolation test using only disposable sentinels with GPU access denied.
+- Keep the supported runner contract explicitly Bubblewrap-only. Landlock support is not added: DSH's custom runner accepts bwrap-compatible profiles and skips built-in runner selection.
+- The released v0.2.0 package is unchanged; this development version is not published. Hardware smoke and profile unit tests are not a certification of end-to-end GPU passthrough or multi-tenant isolation.
+
 ## 0.2.0
 
 - Removed workspace allowlists, file-policy mode gates and the fixed NVIDIA device list.

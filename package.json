@@ -1,22 +1,55 @@
 {
   "name": "@local/dsh-local-cuda",
-  "version": "0.2.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "Automatic multi-vendor GPU passthrough for every DSH Bubblewrap workspace and file-policy mode",
+  "description": "NVIDIA CUDA support inside ordinary workspace-write DSH Bash sessions on Linux",
   "type": "module",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/Haylinay/findgpu.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Haylinay/findgpu.git"
+  },
   "homepage": "https://github.com/Haylinay/findgpu#readme",
-  "bugs": { "url": "https://github.com/Haylinay/findgpu/issues" },
-  "engines": { "node": ">=24.9.0", "dsh": "0.2.2-rc.5" },
+  "bugs": {
+    "url": "https://github.com/Haylinay/findgpu/issues"
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": "0.2.2-rc.5"
+  },
   "exports": {
     ".": "./index.js",
-    "./runner": "./runner.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./runner": "./runner.js"
   },
-  "files": ["index.js", "runner.js", "lib", "gpu-policy.json", "cordis.patch.yml", "locale", "icon.svg", "README.md", "scripts/check-cuda.py", "test/*.test.js", "LICENSE", "CHANGELOG.md"],
-  "scripts": { "test": "node --test test/*.test.js", "check": "node --check runner.js && node --check index.js && node --check lib/policy.js" },
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+  "files": [
+    "index.js",
+    "runner.js",
+    "lib/profile.js",
+    "lib/python-env.js",
+    "lib/devices.js",
+    "lib/shell.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node --check index.js && node --check runner.js && node --check lib/profile.js && node --check lib/devices.js && node --check lib/shell.js && node --check lib/python-env.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "linux"
+      ]
+    }
+  },
+  "icon": "./icon.svg"
 }

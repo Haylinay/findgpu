@@ -1,3 +1,8 @@
 {
-  "bwrapPath": "/usr/bin/bwrap"
+  "bwrapPath": "/usr/bin/bwrap",
+  "allowedModes": [
+    "workspace-write"
+  ],
+  "allowedWorkspaces": [],
+  "allowedDevices": []
 }

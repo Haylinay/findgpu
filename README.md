@@ -1,72 +1,67 @@
-# findgpu
+# findgpu 0.5.0
 
-让 DeepSeek Harness 的 Bubblewrap 沙箱访问宿主 GPU，无需修改 DSH 源码。
+在 DeepSeek Harness 里用普通 Bash 运行 Python 和 NVIDIA CUDA。插件不注册计算工具，模型无需选择专用入口。
 
-## 功能
+## 使用
 
-- **自动发现**：每次启动沙箱命令时扫描 GPU 设备，不需要手填设备列表。
-- **多显卡支持**：不按厂商、编号或数量筛选，适用于所有工作区。
-- **按需透传**：逐个映射 GPU 设备节点，不挂载整个宿主 `/dev`，保留原有文件沙箱挂载。
-- **无卡不影响使用**：未发现 GPU 时仍可正常运行 CPU 命令；配置或设备异常时停止执行，不退回无沙箱运行。
+在 DSH 的插件管理中安装本地安装包，或使用下面的命令。
 
-支持通用 DRM（AMD、Intel 等）、NVIDIA、AMD KFD，以及常见 Mali、Qualcomm 和虚拟 GPU 设备接口。未知驱动的私有设备路径可能需要额外适配。
-
-## 环境要求
-
-- 原生 Linux + Bubblewrap
-- DSH **0.2.2-rc.5**
-- Node.js **≥ 24.9.0**
-- 宿主已安装对应显卡驱动及所需计算运行时，并能正常使用 GPU
-
-插件只负责设备透传，不安装 CUDA、ROCm、驱动或项目依赖。
-
-## 安装
-
-在 DSH 对话中发送：
-
-```text
-请通过插件管理器安装这个插件：
-https://github.com/Haylinay/findgpu/releases/download/v0.2.0/local-dsh-local-cuda-0.2.0.tgz
+```bash
+dsh plugin --profile web add /absolute/path/local-dsh-local-cuda-0.5.0.tgz
 ```
 
-批准安装后，按管理器提示重载或重启，并在新会话中验证 GPU 是否可用。
+选择「工作区可写」，在 DSH 的 Bash 里直接运行以下命令。
 
-也可前往 [Releases](https://github.com/Haylinay/findgpu/releases) 下载插件包和 SHA256 校验文件。请选择 Release 附件中的 `.tgz` 安装包，不要使用 GitHub 自动生成的 Source code 压缩包。
-
-## 配置
-
-默认使用 `/usr/bin/bwrap`。若宿主安装路径不同，请在安装前修改 [gpu-policy.json](https://github.com/Haylinay/findgpu/blob/main/gpu-policy.json)：
-
-```json
-{
-  "bwrapPath": "/usr/bin/bwrap"
-}
+```bash
+python3 -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+python3 train.py
 ```
 
-不需要配置工作区白名单或 GPU 数量。从旧版升级时，删除 `allowedWorkspaces`、`devices` 等旧字段。
+若环境提供 `python`，也可以用 `python train.py`。模型和数据仍需像普通 PyTorch 程序一样选择 CUDA。下面的示例会计算一次梯度。
 
-## 注意事项
+```python
+import torch
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+model = torch.nn.Linear(4, 1).to(device)
+x = torch.ones(16, 4, device=device)
+loss = (model(x) - 2).square().mean()
+loss.backward()
+print(loss.device, loss.item())
+torch.save(model.state_dict(), "model.pt")
+```
 
-- 本插件接管 profile 的 sandbox runner，并替换该项的完整配置。安装前备份原配置；不能与其他自定义 runner 直接叠加，非默认 `probeTimeoutMs` 需自行保留。
-- 插件目录、配置、Node 和 Bubblewrap 必须位于所有受限 Agent 不可写的位置。不要从 Agent 可写的工作区直接启用本地源码目录。
-- GPU 访问可能影响宿主显示和其他计算任务；插件不提供显存配额、GPU 时间限制或多租户隔离。
+工作目录、参数、重定向、管道、虚拟环境、数据目录、权重和日志均沿用 Bash 和 DSH 文件策略。文件直接保存在工作区，无需列出输入和输出。执行时限、后台任务与取消操作均由 DSH 原生 Bash 管理。
 
-## 卸载
+## 环境
 
-在 DSH 插件管理器中停用或移除“全部 GPU 透传”，按提示重载或重启；若原先使用自定义 runner，请恢复其配置。不要在停用前直接删除 runner 文件。
+- 原生 Linux，DSH 0.2.2-rc.5，Node.js 24.9+，可正常工作的 `/usr/bin/bwrap`。
+- 已有 NVIDIA 驱动和相应设备权限。训练 PyTorch 模型需 CUDA 版 PyTorch。插件不安装驱动、Python 或模型框架。无需 Docker、常驻服务或手动填写工作区和设备列表。
+- 本版本支持 DSH 原生的一次性 `bash -c` 执行器。交互终端、自定义 Shell、其他执行器和只读会话不额外分配设备。完全权限模式由 DSH 直接执行，不经过本插件。
+
+## 如何选择 Python
+
+只要已有环境能运行 CUDA 版 PyTorch，就不需要为 findgpu 单独创建环境。在工作区可写的普通 Bash 中，findgpu 按以下顺序使用 Python。
+
+1. DSH 已继承激活的 venv、Conda 环境或显式 Python 环境设置时，保留原来的 `PATH`。不覆盖 `VIRTUAL_ENV`、`CONDA_PREFIX`、`PYENV_VERSION`、`PYTHONHOME` 或 `UV_PROJECT_ENVIRONMENT`。
+2. 否则从 Bash 的起始工作目录往上找，最多找到工作区根目录。最近的环境优先，同一目录先查 `.venv` 再查 `venv`。找到后仅为本次沙箱内的 Bash 及其子进程设置 `VIRTUAL_ENV`，并将该环境的 `bin` 加到 `PATH` 开头。环境应有 `pyvenv.cfg` 以及可执行的 `bin/python` 和 `bin/python3`。跳过链接到外部的环境目录、替换 Bash 的环境和不完整的环境。
+3. 未找到时，直接沿用 DSH 的 `PATH`。显式指定解释器路径始终有效。
+
+插件不执行激活脚本，不下载依赖，不向项目注入其他环境的包。选中的环境只有 CPU 版 PyTorch 时，插件不会自动切换环境。DSH Web 服务无法继承另一个终端中临时激活的环境。项目环境在每次 Bash 启动时选择，命令中途的 `cd` 不会触发重新选择。请只使用可信项目，因为项目环境的 `bin` 也可能提供其他命令。
+
+## 权限与兼容性
+
+使用 DSH 的 `runnerCommand` 配置。保留原有只读根、工作区可写范围、临时目录和 PID 隔离。每次执行普通工作区 Bash 时校验已有的 NVIDIA 计算卡、控制和 UVM 字符设备，逐个提供给该命令。没有驱动、设备不完整或可见性限制无法可靠映射时保留普通 CPU 运行能力。无法验证沙箱参数或无法启动 Bubblewrap 会直接报告错误。
+
+GPU 对整条 Bash 命令及其子进程可见。与 0.3.0 的独立计算任务不同，使用者、文件和网络策略均跟随 DSH Bash。没有独立显存、计算时长或多租户隔离。请在可信单机工作区使用。插件和运行时应安装在工作区之外。
+
+本插件替换 profile 的 sandbox 配置，不能叠加另一套自定义 runner。运行时不读早期开发版的 `gpu-policy.json`。从 0.3.0 升级后 `gpu_python` 将消失，旧会话的历史消息仍可能提及旧工具。可在插件管理中停用或卸载以恢复原有配置。
 
 ## 开发
 
-无需安装额外 npm 依赖，也无需构建：
+`pnpm run check` 和 `pnpm test` 运行语法检查和单元测试。源码中的旧策略仅用于回归检查，不打包。要在有真实显卡的主机上测试，使用一个独立测试目录，并将仓库放在该目录和 /tmp 之外。
 
 ```bash
-pnpm test
-pnpm run check
-pnpm pack --ignore-scripts
+FINDGPU_ISOLATION_TEST_ROOT=/path/to/test-dir FINDGPU_TEST_GPU=1 pnpm test
 ```
 
-现有 146 项自动化测试覆盖设备发现、参数校验和透传策略；真实 GPU 计算及内核沙箱行为仍需在目标机器验证。
-
-## License
-
-[MIT](https://github.com/Haylinay/findgpu/blob/main/LICENSE)
+[MIT](LICENSE)

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "All GPU passthrough",
-    "description": "Automatically passes all detected GPU devices into native Linux Bubblewrap sandboxes in every workspace, including read-only mode, without vendor or device-count filtering. Discovers generic DRM (AMD, Intel, etc.), NVIDIA and common compute/mobile GPU nodes, not the entire /dev. Unknown driver interfaces may require additional support. Requires DSH 0.2.2-rc.5 and installation outside every agent-writable directory. Replaces the entire profile-wide sandbox config; back it up and preserve non-default probeTimeoutMs before installation. Cannot stack with another runner. Hosts with no detected GPU still run CPU commands; malformed nodes and unknown profiles fail closed. Read-only restricts file writes, not process execution by tools already available to the Agent. This bundle adds no execution tools and bypasses no approvals; without an existing execution capability, device passthrough alone cannot run scripts. GPU access expands driver attack surface and has no VRAM or time quota. Disable this bundle and verify the original sandbox runner configuration to roll back."
+    "title": "findgpu · CUDA for Bash",
+    "description": "Run Python with CUDA in ordinary workspace-write DSH Bash. Use an active environment, the nearest project .venv or venv, or the original PATH. Requires NVIDIA drivers and a CUDA-enabled framework on Linux with Bubblewrap."
   }
 }

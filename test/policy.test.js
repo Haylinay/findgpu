@@ -25,7 +25,13 @@ const MIXED = [
   '/dev/nvidia-caps/nvidia-cap1', '/dev/nvidia-caps/nvidia-cap23',
 ];
 const command = ['/bin/sh', '-c', 'printf ok'];
-const config = (changes = {}) => ({ bwrapPath: '/usr/bin/bwrap', ...changes });
+const baseConfig = { bwrapPath: '/usr/bin/bwrap' };
+const config = (changes = {}) => ({
+  ...baseConfig,
+  allowedWorkspaces: [WORKSPACE, OTHER, EXTRA, '/project/arbitrary/sub'],
+  allowedDevices: [...MIXED],
+  ...changes,
+});
 const readOnly = (cmd = command) => [...PREFIX, '--', ...cmd];
 const writable = (roots = [WORKSPACE], cmd = command) => [
   ...PREFIX, '--tmpfs', '/tmp', ...roots.flatMap(root => ['--bind', root, root]), '--', ...cmd,
@@ -84,7 +90,7 @@ function expectedArgv(argv, devices) {
     ...sorted.flatMap(p => ['--dev-bind', p, p]), ...argv.slice(separator)];
 }
 
-// Authorization now deliberately ignores workspace and file-write policy.
+// Explicit fixture scopes authorise only previously supported devices.
 test('PREFIX preserves the exact immutable rc.5 file-isolation profile', () => {
   assert.deepEqual(PREFIX, ['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--die-with-parent']);
   assert.equal(Object.isFrozen(PREFIX), true);
@@ -95,7 +101,7 @@ test('discovers mixed GPU interfaces, sorted and deduplicated without vendor or 
   assert.deepEqual(io.calls.filter(([op]) => op === 'readdirSync').map(([, p]) => p), SCAN_DIRS);
 });
 for (const [label, argv] of [
-  ['read-only', readOnly()], ['arbitrary workspace', writable()], ['other workspace', writable([OTHER])],
+  ['primary workspace', writable()], ['other approved workspace', writable([OTHER])],
   ['workspace subdirectory', writable(['/project/arbitrary/sub'])],
   ['with additional roots', writable([OTHER, WORKSPACE, EXTRA])],
 ]) {
@@ -120,23 +126,24 @@ for (const [label, argv] of [
 test('more than 64 devices are all passed; no former three-device or hidden count limit', () => {
   const devices = Array.from({ length: 130 }, (_, i) => `/dev/nvidia${i}`)
     .concat(Array.from({ length: 80 }, (_, i) => `/dev/dri/renderD${128 + i}`));
-  const result = plan(readOnly(), config(), fakeFs(devices));
+  const result = plan(writable(), config({ allowedDevices: devices }), fakeFs(devices));
   assert.equal(result.devices.length, 210);
   assert.deepEqual(result.devices, [...devices].sort());
   assert.equal(result.argv.filter(v => v === '--dev-bind').length, 210);
-  assert.deepEqual(result.argv, expectedArgv(readOnly(), devices));
+  assert.deepEqual(result.argv, expectedArgv(writable(), devices));
 });
 test('each buildPlan rescans additions and removals rather than caching discovery', () => {
   const io = fakeFs(['/dev/nvidia0']);
-  assert.deepEqual(plan(readOnly(), config(), io).devices, ['/dev/nvidia0']);
+  const cfg = config({ allowedDevices: ['/dev/nvidia0', '/dev/dri/renderD155'] });
+  assert.deepEqual(plan(writable(), cfg, io).devices, ['/dev/nvidia0']);
   io.entries.delete('/dev/nvidia0');
   io.entries.set('/dev/dri/renderD155', { kind: 'character' });
-  assert.deepEqual(plan(writable([OTHER]), config(), io).devices, ['/dev/dri/renderD155']);
+  assert.deepEqual(plan(writable([OTHER]), cfg, io).devices, ['/dev/dri/renderD155']);
   io.entries.delete('/dev/dri/renderD155');
-  const empty = plan(readOnly(), config(), io);
+  const empty = plan(writable(), cfg, io);
   assert.equal(empty.enabled, false);
   assert.deepEqual(empty.devices, []);
-  assert.deepEqual(empty.argv, readOnly());
+  assert.deepEqual(empty.argv, writable());
   assert.equal(io.calls.filter(([op]) => op === 'readdirSync').length, 9);
 });
 for (const argv of [readOnly(), writable(), writable([OTHER, EXTRA])]) {
@@ -149,14 +156,15 @@ for (const argv of [readOnly(), writable(), writable([OTHER, EXTRA])]) {
 }
 test('all optional scan directories may be absent with ENOENT', () => {
   const io = fakeFs([], Object.fromEntries(SCAN_DIRS.map(p => [p, null])));
-  const result = plan(readOnly(), config(), io);
+  const result = plan(writable(), config(), io);
   assert.deepEqual(result.devices, []);
-  assert.deepEqual(result.argv, readOnly());
+  assert.deepEqual(result.argv, writable());
 });
 test('root-only GPU devices need no extra --dir arguments', () => {
   const devices = ['/dev/kfd', '/dev/dxg', '/dev/nvidia999'];
-  assert.deepEqual(plan(readOnly(), config(), fakeFs(devices)).argv, expectedArgv(readOnly(), devices));
-  assert.equal(plan(readOnly(), config(), fakeFs(devices)).argv.includes('--dir'), false);
+  const cfg = config({ allowedDevices: devices });
+  assert.deepEqual(plan(writable(), cfg, fakeFs(devices)).argv, expectedArgv(writable(), devices));
+  assert.equal(plan(writable(), cfg, fakeFs(devices)).argv.includes('--dir'), false);
 });
 test('unrelated devices, by-path aliases and subdirectories are ignored without recursion or lstat', () => {
   const ignored = [
@@ -177,7 +185,7 @@ test('everything after profile -- is preserved verbatim, including option-lookin
     '$(touch /tmp/never-run)', '; exit 9', 'a\nb', '', 'a b', '"quoted"'];
   for (const argv of [readOnly(cmd), writable([OTHER, EXTRA], cmd)]) {
     const result = plan(argv);
-    assert.deepEqual(result.argv, expectedArgv(argv, MIXED));
+    assert.deepEqual(result.argv, expectedArgv(argv, parseProfile(argv).mode === 'read-only' ? [] : MIXED));
     const tail = argv.slice(argv.indexOf('--'));
     assert.deepEqual(result.argv.slice(-tail.length), tail);
     assert.deepEqual(result.argv.slice(0, PREFIX.length), PREFIX);
@@ -219,7 +227,14 @@ const invalidConfigs = [
   ['null prototype', Object.assign(Object.create(null), config())],
   ['custom prototype', Object.assign(Object.create({ injected: true }), config())],
   ['unknown key', config({ command: '/bin/sh' })],
-  ...[undefined, [], ['/project/kv']].map(value => [`legacy allowedWorkspaces ${JSON.stringify(value)}`, config({ allowedWorkspaces: value })]),
+  ...[undefined, null, 'workspace-write', ['read-only'], ['unknown'], ['workspace-write', 'workspace-write'], [42]]
+    .map(value => [`allowedModes ${JSON.stringify(value)}`, config({ allowedModes: value })]),
+  ...[undefined, null, WORKSPACE, ['relative'], ['/'], ['/sys'], ['/dev'], ['/proc'],
+    [`${WORKSPACE}/`], [WORKSPACE, WORKSPACE], ['/project//arbitrary'], ['/project/../project/arbitrary'], [42]]
+    .map(value => [`allowedWorkspaces ${JSON.stringify(value)}`, config({ allowedWorkspaces: value })]),
+  ...[undefined, null, '/dev/nvidia0', ['/dev/dri'], ['/dev/null'], ['/dev/unknown'], ['/dev/nvidia*'], ['relative'],
+    ['/dev/nvidia0', '/dev/nvidia0'], ['/dev//nvidia0'], [42]]
+    .map(value => [`allowedDevices ${JSON.stringify(value)}`, config({ allowedDevices: value })]),
   ...[undefined, [], ['/dev/nvidia0']].map(value => [`legacy devices ${JSON.stringify(value)}`, config({ devices: value })]),
   ...[undefined, null, '', 'bwrap', './bwrap', '/usr/../bin/bwrap', '/usr//bin/bwrap', '/usr/bin/bwrap\0']
     .map(value => [`bwrapPath ${JSON.stringify(value)}`, config({ bwrapPath: value })]),
@@ -231,10 +246,63 @@ for (const [label, cfg] of invalidConfigs) {
     assert.deepEqual(io.calls, []);
   });
 }
-test('only bwrapPath config is accepted, without workspace, vendor, quantity or mode gates', () => {
-  const cfg = config();
+test('configuration is immutable and explicit empty lists are allowed', () => {
+  const cfg = config({ allowedModes: [], allowedWorkspaces: [], allowedDevices: [] });
+  const before = structuredClone(cfg);
   assert.equal(validateConfig(cfg), cfg);
-  assert.deepEqual(Object.keys(cfg), ['bwrapPath']);
+  assert.deepEqual(cfg, before);
+  assert.equal(validateConfig(baseConfig), baseConfig);
+});
+function assertDenied(argv, cfg) {
+  const io = fakeFs();
+  const result = plan(argv, cfg, io);
+  assert.equal(result.enabled, false);
+  assert.deepEqual(result.devices, []);
+  assert.deepEqual(result.argv, argv);
+  assert.equal(io.calls.some(([, p]) => p === '/dev' || p.startsWith('/dev/')), false,
+    'a denied call must not discover host devices');
+}
+for (const [label, cfg] of [
+  ['legacy minimal config', baseConfig],
+  ['no workspace scope', { ...baseConfig, allowedDevices: MIXED }],
+  ['no device scope', { ...baseConfig, allowedWorkspaces: [WORKSPACE] }],
+  ['empty mode list', config({ allowedModes: [] })],
+  ['empty workspace list', config({ allowedWorkspaces: [] })],
+  ['empty device list', config({ allowedDevices: [] })],
+]) {
+  test(`GPU denied with ${label}, original sandbox unchanged`, () => assertDenied(writable(), cfg));
+}
+test('read-only never receives GPU access, even with approved device and workspace lists', () => {
+  assertDenied(readOnly(), config());
+});
+test('scope is exact and every writable root must be approved', () => {
+  const cfg = config({ allowedWorkspaces: [WORKSPACE] });
+  assert.equal(plan(writable(), cfg).enabled, true);
+  for (const roots of [[OTHER], [WORKSPACE, EXTRA], ['/project/arbitrary/sub'],
+    ['/project/arbitrary-child'], [OTHER, WORKSPACE]]) {
+    assertDenied(writable(roots), cfg);
+  }
+  assert.equal(plan(writable([WORKSPACE, EXTRA]), config({ allowedWorkspaces: [WORKSPACE, EXTRA] })).enabled, true);
+});
+test('only the intersection of approved and discovered exact device paths is permitted', () => {
+  const allowed = ['/dev/dri/renderD128', '/dev/nvidia0', '/dev/nvidia999'];
+  const result = plan(writable(), config({ allowedDevices: allowed }));
+  const expected = ['/dev/dri/renderD128', '/dev/nvidia0'];
+  assert.deepEqual(result.devices, expected);
+  assert.deepEqual(result.argv, expectedArgv(writable(), expected));
+  const missing = plan(writable(), config({ allowedDevices: ['/dev/nvidia999'] }));
+  assert.equal(missing.enabled, false);
+  assert.deepEqual(missing.argv, writable());
+});
+test('omitted allowedModes defaults only to workspace-write, not read-only', () => {
+  const cfg = { ...baseConfig, allowedWorkspaces: [WORKSPACE], allowedDevices: ['/dev/nvidia0'] };
+  assert.deepEqual(plan(writable(), cfg).devices, ['/dev/nvidia0']);
+  assertDenied(readOnly(), cfg);
+});
+test('denied calls retain trusted-path validation and fail closed on malformed profiles', () => {
+  const io = fakeFs();
+  assert.throws(() => plan(writable(), baseConfig, io, ['/missing/runner.js']), /ENOENT/);
+  assert.equal(io.calls.some(([op]) => op === 'readdirSync'), false);
 });
 
 for (const directory of SCAN_DIRS) {
@@ -268,7 +336,7 @@ for (const device of ['/dev/nvidia0', '/dev/kfd', '/dev/dri/renderD128', '/dev/n
     test(`reject matched node ${device}: ${label}`, () => {
       const directory = path.dirname(device);
       const io = fakeFs([], { [device]: entry }, { [directory]: [path.basename(device)] });
-      assert.throws(() => plan(readOnly(), config(), io));
+      assert.throws(() => plan(writable(), config(), io));
     });
   }
 }
@@ -336,7 +404,9 @@ test('runner rejects malformed profiles and writable trusted files before scanni
   fs.mkdirSync(path.join(fixture, 'lib'));
   fs.mkdirSync(path.join(fixture, 'workspace'));
   fs.copyFileSync(new URL('../runner.js', import.meta.url), path.join(fixture, 'runner.js'));
-  fs.copyFileSync(new URL('../lib/policy.js', import.meta.url), path.join(fixture, 'lib/policy.js'));
+  for (const name of ['profile.js', 'devices.js', 'shell.js', 'python-env.js']) {
+    fs.copyFileSync(new URL('../lib/' + name, import.meta.url), path.join(fixture, 'lib', name));
+  }
   fs.writeFileSync(path.join(fixture, 'package.json'), '{"type":"module"}');
   const sentinel = path.join(fixture, 'SPAWNED');
   const fakeBwrap = path.join(fixture, 'fake-bwrap.mjs');

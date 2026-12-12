@@ -1,5 +1,4 @@
-# Configuration-only bundle. This replaces the sandbox row's ENTIRE config.
-# Preserve any non-default probeTimeoutMs here before installing.
+# Use DSH's documented bwrap-compatible runner. No tool is registered.
 - id: sandbox
   name: '@deepseek-ai/dsh-sandbox-local'
   config:
